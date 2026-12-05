@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>체험노트 - 한눈에 보는 AI 체험단 관리</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#EEF2FF',
+              100: '#E0E7FF',
+              500: '#6366F1',
+              600: '#4F46E5',
+              700: '#4338CA',
+            },
+            coral: {
+              50: '#FFF1F2',
+              100: '#FFE4E6',
+              500: '#F43F5E',
+              600: '#E11D48',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Noto Sans KR', 'Inter', sans-serif;
+      background-color: #F1F5F9;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 스크롤바 숨김 유틸리티 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* 부드러운 모달 애니메이션 */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.98); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-700">
+
+  <!-- 토스트 알림 컨테이너 (alert 대체) -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 w-[90%] max-w-sm pointer-events-none"></div>
+
+  <!-- 메인 모바일 앱 프레임 컨테이너 -->
+  <div class="max-w-md mx-auto min-h-screen bg-slate-50 shadow-2xl shadow-slate-300/60 flex flex-col relative pb-24">
+
+    <!-- 상단 헤더 -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-100 px-5 pt-4 pb-3">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-600 to-rose-500 flex items-center justify-center text-white font-extrabold text-lg shadow-md shadow-indigo-200">
+            체
+          </div>
+          <div>
+            <h1 class="text-lg font-extrabold tracking-tight text-slate-900 leading-none">체험노트</h1>
+            <p class="text-[11px] text-slate-400 font-medium mt-0.5">일정 · 제공내역 · 가이드라인 통합관리</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="resetSampleData()" title="샘플 데이터 초기화" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition text-xs font-medium flex items-center gap-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </button>
+          <button onclick="switchTab('register')" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 transition text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm shadow-indigo-200 flex items-center gap-1">
+            <span>+ AI 등록</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 월별 혜택 요약 배너 -->
+      <div id="monthly-summary-banner" class="mt-3.5 rounded-2xl bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-4 shadow-lg relative overflow-hidden">
+        <div class="absolute -right-6 -top-6 w-28 h-28 rounded-full bg-indigo-500/20 blur-xl"></div>
+        <div class="absolute -left-6 -bottom-8 w-24 h-24 rounded-full bg-rose-500/20 blur-xl"></div>
+        <div class="relative z-10">
+          <div class="flex items-center justify-between text-xs text-indigo-200 mb-1">
+            <span id="summary-month-label" class="font-semibold">이번 달 총 순혜택 (제공가치 + 원고료)</span>
+            <span id="summary-count-badge" class="bg-white/15 px-2 py-0.5 rounded-full text-[11px] font-medium text-white">완료 0건 / 진행 0건</span>
+          </div>
+          <div class="flex items-baseline justify-between">
+            <div class="text-2xl font-extrabold tracking-tight" id="summary-total-amount">0원</div>
+            <button onclick="switchTab('report')" class="text-[11px] text-indigo-200 hover:text-white underline underline-offset-2 font-medium">
+              상세 리포트 →
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-white/10 text-xs">
+            <div class="flex items-center justify-between bg-white/5 rounded-xl px-2.5 py-1.5">
+              <span class="text-slate-300">확정 혜택</span>
+              <span id="summary-confirmed-amount" class="font-bold text-emerald-300">0원</span>
+            </div>
+            <div class="flex items-center justify-between bg-white/5 rounded-xl px-2.5 py-1.5">
+              <span class="text-slate-300">예정 혜택</span>
+              <span id="summary-pending-amount" class="font-bold text-amber-300">0원</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 메인 뷰 영역 -->
+    <main class="flex-1 px-4 pt-4">
+
+      <!-- 1. 대시보드 탭 (진행중 / 마감 임박순) -->
+      <section id="view-dashboard" class="space-y-3.5 animate-fade-in">
+        <!-- 필터 칩 가로 스크롤 -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="filter-chips">
+          <button data-filter="all" onclick="setFilter('all')" class="filter-chip active shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition">전체</button>
+          <button data-filter="visit" onclick="setFilter('visit')" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">방문형</button>
+          <button data-filter="delivery" onclick="setFilter('delivery')" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">배송형</button>
+          <button data-filter="paid" onclick="setFilter('paid')" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">원고료 포함</button>
+          <button data-filter="completed" onclick="setFilter('completed')" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">발행 완료</button>
+        </div>
+
+        <!-- 안내 및 정렬 표시 -->
+        <div class="flex items-center justify-between px-1">
+          <span class="text-xs font-bold text-slate-500" id="list-count-text">총 0건의 체험단</span>
+          <span class="text-[11px] text-slate-400">포스팅 마감 임박순 정렬</span>
+        </div>
+
+        <!-- 체험단 카드 리스트 -->
+        <div id="campaign-list" class="space-y-3 pb-4"></div>
+      </section>
+
+      <!-- 2. + AI 빠른 등록 탭 -->
+      <section id="view-register" class="hidden space-y-4 animate-fade-in pb-6">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-base font-extrabold text-slate-900 flex items-center gap-1.5">
+              <span class="text-indigo-600">✨</span> 당첨 안내문 붙여넣기
+            </h2>
+            <span class="text-[11px] font-semibold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg">AI 자동 구조화</span>
+          </div>
+          <p class="text-xs text-slate-500 mb-3 leading-relaxed">
+            카톡 당첨 알림, 메일 본문, 체험단 사이트 가이드라인을 통째로 복사해 붙여넣으세요. 일정·제공내역·금액·체크리스트를 자동으로 분류합니다.
+          </p>
+
+          <!-- 원클릭 샘플 불러오기 버튼 -->
+          <div class="flex flex-wrap gap-1.5 mb-2.5">
+            <button type="button" onclick="loadSampleNotice(1)" class="text-[11px] font-semibold bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 px-2.5 py-1.5 rounded-xl border border-slate-200 transition">
+              📋 샘플 1: 맛집 방문형 공지 넣기
+            </button>
+            <button type="button" onclick="loadSampleNotice(2)" class="text-[11px] font-semibold bg-slate-100 hover:bg-rose-50 hover:text-rose-700 text-slate-600 px-2.5 py-1.5 rounded-xl border border-slate-200 transition">
+              💄 샘플 2: 뷰티 원고료형 공지 넣기
+            </button>
+          </div>
+
+          <textarea id="raw-notice-input" rows="6" placeholder="여기에 당첨 안내 문자나 가이드라인 텍스트를 붙여넣으세요..." class="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition leading-relaxed"></textarea>
+
+          <button id="btn-ai-parse" type="button" onclick="handleAIParse()" class="mt-3 w-full py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 active:scale-[0.99] text-white font-bold text-sm shadow-md shadow-indigo-200 flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            <span>AI로 일정 · 제공내역 · 가이드라인 자동 정리</span>
+          </button>
+        </div>
+
+        <!-- 자동 정리된 결과 확인 및 수정 폼 -->
+        <form id="campaign-form" onsubmit="saveNewCampaign(event)" class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h3 class="text-sm font-extrabold text-slate-900">정리된 체험단 정보 확인</h3>
+            <span class="text-[11px] text-slate-400">직접 수정 가능</span>
+          </div>
+
+          <!-- 기본 정보 -->
+          <div class="space-y-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">캠페인명 *</label>
+              <input id="f-title" type="text" required placeholder="예: 성수 아틀리에 브런치 카페" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">플랫폼</label>
+                <input id="f-platform" type="text" placeholder="레뷰, 강남맛집" class="w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">채널</label>
+                <select id="f-channel" class="w-full rounded-xl border border-slate-200 px-2 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="네이버 블로그">네이버 블로그</option>
+                  <option value="인스타 릴스">인스타 릴스</option>
+                  <option value="인스타 피드">인스타 피드</option>
+                  <option value="유튜브 쇼츠">유튜브 쇼츠</option>
+                  <option value="클립/틱톡">클립/틱톡</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">유형</label>
+                <select id="f-type" class="w-full rounded-xl border border-slate-200 px-2 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                  <option value="visit">방문형</option>
+                  <option value="delivery">배송형</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">카테고리</label>
+              <select id="f-category" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="맛집/카페">맛집/카페</option>
+                <option value="뷰티/패션">뷰티/패션</option>
+                <option value="생활/리빙">생활/리빙</option>
+                <option value="문화/기타">문화/기타</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- 일정 정보 -->
+          <div class="bg-slate-50 rounded-xl p-3 space-y-2.5 border border-slate-100">
+            <div class="text-xs font-bold text-indigo-700 flex items-center gap-1">📅 일정 정보</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">체험/방문 가능 시작일</label>
+                <input id="f-start-date" type="date" class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">체험/방문 가능 종료일</label>
+                <input id="f-end-date" type="date" class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-rose-600 mb-1">포스팅 마감일 *</label>
+              <input id="f-deadline" type="date" required class="w-full rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs bg-white font-semibold" />
+            </div>
+          </div>
+
+          <!-- 제공내역 & 금액 -->
+          <div class="bg-amber-50/60 rounded-xl p-3 space-y-2.5 border border-amber-100">
+            <div class="text-xs font-bold text-amber-800 flex items-center gap-1">🎁 제공내역 및 혜택 금액</div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">제공 품목 요약 *</label>
+              <input id="f-provided-items" type="text" required placeholder="예: 2인 시그니처 세트 + 음료 2잔 (45,000원 상당)" class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">이용 제한 / 예약 / 초과 결제 조건</label>
+              <input id="f-restrictions" type="text" placeholder="예: 주말·공휴일 제외, 네이버 예약 필수, 초과분 본인부담" class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">제공 가치 (원)</label>
+                <input id="f-provided-value" type="number" min="0" step="1000" value="0" class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white font-semibold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">현금 원고료 (원)</label>
+                <input id="f-manuscript-fee" type="number" min="0" step="1000" value="0" class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white font-semibold text-indigo-700" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 가이드라인 -->
+          <div class="bg-indigo-50/50 rounded-xl p-3 space-y-2.5 border border-indigo-100">
+            <div class="text-xs font-bold text-indigo-800 flex items-center gap-1">📝 포스팅 가이드라인</div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">필수 키워드 / 해시태그 (쉼표 구분)</label>
+              <input id="f-keywords" type="text" placeholder="예: 성수브런치, 성수역맛집, 성수데이트" class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">필수 조건 체크리스트 (줄바꿈으로 구분)</label>
+              <textarea id="f-checklist" rows="4" placeholder="사진 15장 이상 첨부&#10;15초 이상 매장 분위기 영상 1개&#10;본문 1,000자 이상 작성&#10;네이버 지도 및 예약 링크 삽입" class="w-full rounded-lg border border-slate-200 p-2.5 text-xs bg-white leading-relaxed"></textarea>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-rose-600 mb-1">금칙어 / 주의사항</label>
+              <input id="f-warnings" type="text" placeholder="예: 타 브랜드 비교 언급 금지, 협찬 배너 필수 삽입" class="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs bg-white" />
+            </div>
+          </div>
+
+          <button type="submit" class="w-full py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white font-bold text-sm shadow-md transition">
+            체험단 저장하기
+          </button>
+        </form>
+      </section>
+
+      <!-- 3. 캘린더 탭 -->
+      <section id="view-calendar" class="hidden space-y-4 animate-fade-in pb-6">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <!-- 월 이동 헤더 -->
+          <div class="flex items-center justify-between mb-4">
+            <button onclick="changeCalendarMonth(-1)" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <h2 id="calendar-month-title" class="text-base font-extrabold text-slate-900">2026년 12월</h2>
+            <button onclick="changeCalendarMonth(1)" class="p-2 rounded-xl hover:bg-slate-100 text-slate-600 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+
+          <!-- 범례 -->
+          <div class="flex items-center justify-end gap-3 text-[11px] text-slate-500 mb-2.5 px-1">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>체험 가능일</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>포스팅 마감일</span>
+          </div>
+
+          <!-- 요일 헤더 -->
+          <div class="grid grid-cols-7 text-center text-[11px] font-bold text-slate-400 pb-2 border-b border-slate-100">
+            <div class="text-rose-400">일</div>
+            <div>월</div>
+            <div>화</div>
+            <div>수</div>
+            <div>목</div>
+            <div>금</div>
+            <div class="text-indigo-400">토</div>
+          </div>
+
+          <!-- 날짜 그리드 -->
+          <div id="calendar-grid" class="grid grid-cols-7 gap-1 pt-2"></div>
+        </div>
+
+        <!-- 선택한 날짜의 일정 상세 -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <h3 id="selected-date-title" class="text-xs font-extrabold text-slate-800 mb-2.5">날짜를 선택하면 일정을 확인할 수 있어요</h3>
+          <div id="selected-date-events" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- 4. 수익/절약 리포트 탭 -->
+      <section id="view-report" class="hidden space-y-4 animate-fade-in pb-6">
+        <!-- 총 누적 성과 요약 카드 -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900">💰 체험단 혜택 & 수익 분석</h2>
+            <span class="text-[11px] font-semibold text-slate-400">전체 누적 기준</span>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="bg-indigo-50/70 rounded-xl p-2.5 border border-indigo-100">
+              <div class="text-[10px] font-bold text-indigo-600">제공 가치 (절약)</div>
+              <div id="rep-provided-val" class="text-xs font-extrabold text-slate-900 mt-1">0원</div>
+            </div>
+            <div class="bg-emerald-50/70 rounded-xl p-2.5 border border-emerald-100">
+              <div class="text-[10px] font-bold text-emerald-600">현금 원고료</div>
+              <div id="rep-fee-val" class="text-xs font-extrabold text-slate-900 mt-1">0원</div>
+            </div>
+            <div class="bg-rose-50/70 rounded-xl p-2.5 border border-rose-100">
+              <div class="text-[10px] font-bold text-rose-600">본인부담 차액</div>
+              <div id="rep-outpocket-val" class="text-xs font-extrabold text-slate-900 mt-1">-0원</div>
+            </div>
+          </div>
+
+          <!-- 비율 프로그레스 바 -->
+          <div class="pt-1">
+            <div class="flex justify-between text-[11px] font-semibold text-slate-500 mb-1.5">
+              <span>제공 가치 비중 vs 현금 원고료 비중</span>
+              <span id="rep-ratio-text">0% : 0%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex">
+              <div id="rep-bar-provided" class="bg-indigo-500 h-full transition-all duration-500" style="width: 50%"></div>
+              <div id="rep-bar-fee" class="bg-emerald-500 h-full transition-all duration-500" style="width: 50%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 카테고리별 혜택 분포 -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <h3 class="text-sm font-extrabold text-slate-900 mb-3">📊 카테고리별 혜택 현황</h3>
+          <div id="category-breakdown-list" class="space-y-3"></div>
+        </div>
+
+        <!-- 원고료 정산/입금 관리 리스트 -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm font-extrabold text-slate-900">🏦 원고료 입금 정산 체크</h3>
+            <span class="text-[11px] text-slate-400">터치하여 입금상태 변경</span>
+          </div>
+          <div id="manuscript-fee-list" class="space-y-2"></div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- 하단 고정 탭 네비게이션 -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-200/80 px-2 py-2 z-30 flex items-center justify-around">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn active flex flex-col items-center justify-center py-1 px-3 rounded-xl text-indigo-600 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+        <span class="text-[10px] font-bold mt-0.5">대시보드</span>
+      </button>
+      <button onclick="switchTab('register')" data-tab="register" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-700 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4"/></svg>
+        <span class="text-[10px] font-bold mt-0.5">AI 빠른등록</span>
+      </button>
+      <button onclick="switchTab('calendar')" data-tab="calendar" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-700 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        <span class="text-[10px] font-bold mt-0.5">캘린더</span>
+      </button>
+      <button onclick="switchTab('report')" data-tab="report" class="nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-400 hover:text-slate-700 transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+        <span class="text-[10px] font-bold mt-0.5">혜택리포트</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 체험단 상세 보기 모달 / 바텀 시트 -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden">
+    <div onclick="closeDetailModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"></div>
+    <div class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white rounded-t-3xl max-h-[90vh] flex flex-col shadow-2xl animate-slide-up overflow-hidden">
+      <!-- 모달 상단 핸들 & 닫기 -->
+      <div class="px-5 pt-3 pb-3 border-b border-slate-100 flex items-center justify-between shrink-0 bg-white">
+        <div class="flex items-center gap-2">
+          <span id="modal-dday-badge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-rose-100 text-rose-600">D-2</span>
+          <span id="modal-platform-channel" class="text-xs font-semibold text-slate-500">레뷰 · 네이버 블로그</span>
+        </div>
+        <button onclick="closeDetailModal()" class="p-2 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- 모달 스크롤 본문 -->
+      <div id="detail-modal-body" class="p-5 overflow-y-auto space-y-4 flex-1"></div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 초기 상태 및 샘플 데이터 정의 (현재 날짜 기준 동적 생성)
+    // ==========================================
+    const STORAGE_KEY = 'cheheom_note_campaigns_v1';
+
+    // 오늘 날짜 기준 YYYY-MM-DD 포맷 반환 헬퍼
+    function getRelativeDateStr(offsetDays) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function getDefaultSampleCampaigns() {
+      return [
+        {
+          id: 'camp-1',
+          title: '성수 아틀리에 브런치 카페',
+          platform: '레뷰',
+          channel: '네이버 블로그',
+          type: 'visit', // visit | delivery
+          category: '맛집/카페',
+          status: 'visited', // won | visited | writing | completed
+          startDate: getRelativeDateStr(-3),
+          endDate: getRelativeDateStr(1),
+          deadline: getRelativeDateStr(2),
+          providedItems: '2인 시그니처 브런치 세트 + 아메리카노 2잔',
+          restrictions: '주말/공휴일 제외, 평일 11:00~16:00 네이버 예약 필수, 초과분 본인부담',
+          providedValue: 48000,
+          manuscriptFee: 0,
+          outOfPocket: 6000,
+          feePaid: false,
+          keywords: ['성수브런치', '성수역카페', '서울숲브런치맛집'],
+          checklist: [
+            { text: '매장 외관 및 내부 인테리어 사진 5장 이상', checked: true },
+            { text: '메인 메뉴 항공샷 및 클로즈업 10장 이상', checked: true },
+            { text: '15초 이상 음식 영상 또는 움짤 1개 첨부', checked: false },
+            { text: '본문 1,000자 이상 + 네이버 지도 첨부', checked: false },
+            { text: '공정위 협찬 배너 최상단 또는 최하단 삽입', checked: false }
+          ],
+          warnings: '주차 불가 안내 꼭 기재 / 타 카페 비교 언급 금지',
+          rawMemo: '당첨 축하드립니다! 방문 전날까지 네이버 예약 후 메모란에 레뷰 체험단 기재 부탁드립니다.'
+        },
+        {
+          id: 'camp-2',
+          title: '글로우랩 히알루론 수분 앰플 50ml',
+          platform: '강남맛집',
+          channel: '인스타 릴스',
+          type: 'delivery',
+          category: '뷰티/패션',
+          status: 'writing',
+          startDate: getRelativeDateStr(-5),
+          endDate: getRelativeDateStr(3),
+          deadline: getRelativeDateStr(4),
+          providedItems: '히알루론 앰플 본품 1개 + 트래블 키트 + 원고료 3만 원',
+          restrictions: '제품 수령 후 7일 이내 업로드 필수, 광고 표기 필수',
+          providedValue: 35000,
+          manuscriptFee: 30000,
+          outOfPocket: 0,
+          feePaid: false,
+          keywords: ['수분앰플추천', '속건조해결', '글로우랩', '광고'],
+          checklist: [
+            { text: '30초 내외 세로형 릴스 영상 편집 (자막 포함)', checked: true },
+            { text: '제형 발림성 및 피부 수분감 비포/애프터 컷', checked: true },
+            { text: '프로필 링크 또는 공동구매 안내 문구 삽입', checked: false },
+            { text: '업로드 후 3개월간 피드 유지 필수', checked: false }
+          ],
+          warnings: '의약품 오인 표현(치료, 재생 등) 절대 사용 금지',
+          rawMemo: '원고료는 포스팅 검수 완료 후 익주 금요일 일괄 입금됩니다.'
+        },
+        {
+          id: 'camp-3',
+          title: '청담 루미에르 두피 스케일링 케어',
+          platform: '디너의여왕',
+          channel: '네이버 블로그',
+          type: 'visit',
+          category: '뷰티/패션',
+          status: 'won',
+          startDate: getRelativeDateStr(0),
+          endDate: getRelativeDateStr(7),
+          deadline: getRelativeDateStr(9),
+          providedItems: '프리미엄 12단계 두피 스파 풀코스 (12만 원 상당)',
+          restrictions: '화~금 10:00~18:00 예약 가능 (월요일 휴무)',
+          providedValue: 120000,
+          manuscriptFee: 0,
+          outOfPocket: 0,
+          feePaid: false,
+          keywords: ['청담두피케어', '강남헤드스파', '탈모관리샵'],
+          checklist: [
+            { text: '두피 진단기 전후 비교 사진 필수 첨부', checked: false },
+            { text: '시술 과정 사진 12장 이상 첨부', checked: false },
+            { text: '매장 위치 지도 및 예약 안내 문구 포함', checked: false }
+          ],
+          warnings: '노쇼 시 향후 3개월 캠페인 선정 제한',
+          rawMemo: '예약 문의: 02-555-0192 (디너의여왕 체험단이라고 말씀해주세요)'
+        },
+        {
+          id: 'camp-4',
+          title: '오아시스 무선 미니 가습기 신제품',
+          platform: '리뷰노트',
+          channel: '네이버 블로그',
+          type: 'delivery',
+          category: '생활/리빙',
+          status: 'completed',
+          startDate: getRelativeDateStr(-12),
+          endDate: getRelativeDateStr(-5),
+          deadline: getRelativeDateStr(-2),
+          providedItems: '무선 무드등 가습기 본품 + 원고료 2만 원',
+          restrictions: '배송형 캠페인 / 스마트스토어 찜하기 필수',
+          providedValue: 42000,
+          manuscriptFee: 20000,
+          outOfPocket: 0,
+          feePaid: true,
+          keywords: ['무선가습기', '사무실미니가습기', '책상인테리어'],
+          checklist: [
+            { text: '언박싱 및 구성품 사진 5장', checked: true },
+            { text: '분무량 테스트 동영상 1개 첨부', checked: true },
+            { text: '구매처 스마트스토어 링크 본문 삽입', checked: true }
+          ],
+          warnings: '타사 제품명 직접 언급 금지',
+          rawMemo: '발행 완료 및 원고료 입금 확인됨.'
+        }
+      ];
+    }
+
+    let campaigns = [];
+    let currentTab = 'dashboard';
+    let currentFilter = 'all';
+    let calendarViewDate = new Date();
+    let selectedDateStr = getRelativeDateStr(0);
+
+    // 상태 라벨 매핑
+    const STATUS_MAP = {
+      won: { label: '당첨 확인', badge: 'bg-slate-100 text-slate-700', next: 'visited' },
+      visited: { label: '방문/수령완료', badge: 'bg-indigo-100 text-indigo-700', next: 'writing' },
+      writing: { label: '작성 중', badge: 'bg-amber-100 text-amber-800', next: 'completed' },
+      completed: { label: '발행 완료', badge: 'bg-emerald-100 text-emerald-700', next: 'won' }
+    };
+
+    // ==========================================
+    // 2. 데이터 로드 및 저장
+    // ==========================================
+    function loadCampaigns() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          campaigns = JSON.parse(saved);
+        } else {
+          campaigns = getDefaultSampleCampaigns();
+          saveCampaigns();
+        }
+      } catch (e) {
+        campaigns = getDefaultSampleCampaigns();
+      }
+    }
+
+    function saveCampaigns() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(campaigns));
+      } catch (e) {
+        showToast('저장 공간이 부족하여 일부 데이터가 저장되지 않았습니다.', 'error');
+      }
+      renderAll();
+    }
+
+    function resetSampleData() {
+      campaigns = getDefaultSampleCampaigns();
+      saveCampaigns();
+      showToast('샘플 체험단 데이터로 초기화되었습니다.');
+    }
+
+    // ==========================================
+    // 3. 유틸리티 함수 (D-Day, 포맷, 토스트, 복사)
+    // ==========================================
+    function calculateDDay(deadlineStr) {
+      if (!deadlineStr) return 999;
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const target = new Date(deadlineStr + 'T00:00:00');
+      const diffTime = target - today;
+      return Math.round(diffTime / (1000 * 60 * 60 * 24));
+    }
+
+    function formatDDayBadge(dday, status) {
+      if (status === 'completed') {
+        return { text: '발행완료', classes: 'bg-emerald-100 text-emerald-700 border border-emerald-200' };
+      }
+      if (dday < 0) {
+        return { text: `마감지남 (${Math.abs(dday)}일)`, classes: 'bg-rose-600 text-white' };
+      }
+      if (dday === 0) {
+        return { text: 'D-Day 오늘마감', classes: 'bg-rose-600 text-white animate-pulse' };
+      }
+      if (dday <= 3) {
+        return { text: `D-${dday}`, classes: 'bg-rose-100 text-rose-700 border border-rose-200' };
+      }
+      if (dday <= 7) {
+        return { text: `D-${dday}`, classes: 'bg-amber-100 text-amber-800 border border-amber-200' };
+      }
+      return { text: `D-${dday}`, classes: 'bg-slate-100 text-slate-600' };
+    }
+
+    function formatCurrency(num) {
+      return Number(num || 0).toLocaleString('ko-KR') + '원';
+    }
+
+    function formatShortDate(dateStr) {
+      if (!dateStr) return '-';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      return `${Number(parts[1])}/${Number(parts[2])}`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const bg = type === 'error' ? 'bg-rose-600' : 'bg-slate-900';
+      el.className = `${bg} text-white text-xs font-semibold px-4 py-3 rounded-2xl shadow-xl flex items-center justify-between gap-2 animate-fade-in pointer-events-auto`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 2400);
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(`복사 완료: ${text}`);
+      } catch (err) {
+        showToast('복사에 실패했습니다.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    // ==========================================
+    // 4. 네비게이션 & 렌더링 통합
+    // ==========================================
+    function switchTab(tabName) {
+      currentTab = tabName;
+      ['dashboard', 'register', 'calendar', 'report'].forEach(t => {
+        const viewEl = document.getElementById(`view-${t}`);
+        if (viewEl) viewEl.classList.toggle('hidden', t !== tabName);
+      });
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('text-indigo-600', isActive);
+        btn.classList.toggle('text-slate-400', !isActive);
+      });
+
+      if (tabName === 'calendar') renderCalendar();
+      if (tabName === 'report') renderReport();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setFilter(filter) {
+      currentFilter = filter;
+      document.querySelectorAll('.filter-chip').forEach(chip => {
+        const isActive = chip.dataset.filter === filter;
+        if (isActive) {
+          chip.className = 'filter-chip active shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white transition';
+        } else {
+          chip.className = 'filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition';
+        }
+      });
+      renderDashboard();
+    }
+
+    function renderAll() {
+      renderSummaryBanner();
+      renderDashboard();
+      if (currentTab === 'calendar') renderCalendar();
+      if (currentTab === 'report') renderReport();
+    }
+
+    // 상단 월별 혜택 요약 배너 렌더링
+    function renderSummaryBanner() {
+      const now = new Date();
+      document.getElementById('summary-month-label').textContent = `${now.getMonth() + 1}월 누적 순혜택 (제공가치 + 원고료)`;
+
+      let confirmedTotal = 0;
+      let pendingTotal = 0;
+      let completedCount = 0;
+      let activeCount = 0;
+
+      campaigns.forEach(c => {
+        const netBenefit = (Number(c.providedValue) || 0) + (Number(c.manuscriptFee) || 0) - (Number(c.outOfPocket) || 0);
+        if (c.status === 'completed') {
+          confirmedTotal += netBenefit;
+          completedCount++;
+        } else {
+          pendingTotal += netBenefit;
+          activeCount++;
+        }
+      });
+
+      const grandTotal = confirmedTotal + pendingTotal;
+      document.getElementById('summary-total-amount').textContent = formatCurrency(grandTotal);
+      document.getElementById('summary-confirmed-amount').textContent = formatCurrency(confirmedTotal);
+      document.getElementById('summary-pending-amount').textContent = formatCurrency(pendingTotal);
+      document.getElementById('summary-count-badge').textContent = `완료 ${completedCount}건 · 진행 ${activeCount}건`;
+    }
+
+    // 대시보드 리스트 렌더링
+    function renderDashboard() {
+      const listEl = document.getElementById('campaign-list');
+      let filtered = [...campaigns];
+
+      if (currentFilter === 'visit') filtered = filtered.filter(c => c.type === 'visit');
+      else if (currentFilter === 'delivery') filtered = filtered.filter(c => c.type === 'delivery');
+      else if (currentFilter === 'paid') filtered = filtered.filter(c => Number(c.manuscriptFee) > 0);
+      else if (currentFilter === 'completed') filtered = filtered.filter(c => c.status === 'completed');
+
+      // 정렬: 진행중(마감 임박순) 먼저, 발행 완료는 하단으로
+      filtered.sort((a, b) => {
+        if (a.status === 'completed' && b.status !== 'completed') return 1;
+        if (a.status !== 'completed' && b.status === 'completed') return -1;
+        return calculateDDay(a.deadline) - calculateDDay(b.deadline);
+      });
+
+      document.getElementById('list-count-text').textContent = `총 ${filtered.length}건의 체험단`;
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-dashed border-slate-300">
+            <div class="text-3xl mb-2">📭</div>
+            <p class="text-sm font-bold text-slate-700">해당 조건의 체험단이 없어요</p>
+            <p class="text-xs text-slate-400 mt-1">상단 '+ AI 등록' 버튼을 눌러 당첨 공지를 추가해보세요.</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(c => {
+        const dday = calculateDDay(c.deadline);
+        const badge = formatDDayBadge(dday, c.status);
+        const statusInfo = STATUS_MAP[c.status] || STATUS_MAP.won;
+        const checkedCount = (c.checklist || []).filter(i => i.checked).length;
+        const totalCheck = (c.checklist || []).length;
+        const totalBenefit = (Number(c.providedValue) || 0) + (Number(c.manuscriptFee) || 0);
+
+        return `
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs hover:shadow-md transition relative ${c.status === 'completed' ? 'opacity-80' : ''}">
+            <!-- 카드 상단 배지 행 -->
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${badge.classes}">${badge.text}</span>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">${c.platform} · ${c.channel}</span>
+                ${Number(c.manuscriptFee) > 0 ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">+원고료 ${Number(c.manuscriptFee).toLocaleString()}원</span>` : ''}
+              </div>
+              <button onclick="cycleCampaignStatus('${c.id}', event)" title="터치하여 진행상태 변경" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold ${statusInfo.badge} hover:brightness-95 transition">
+                ${statusInfo.label} ↻
+              </button>
+            </div>
+
+            <!-- 캠페인 제목 & 제공내역 요약 (클릭 시 상세 모달) -->
+            <div onclick="openDetailModal('${c.id}')" class="cursor-pointer">
+              <h3 class="text-base font-extrabold text-slate-900 leading-snug mb-1.5">${c.title}</h3>
+
+              <!-- 제공내역 하이라이트 박스 -->
+              <div class="bg-amber-50/70 border border-amber-100 rounded-xl px-3 py-2 mb-2.5 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-xs shrink-0">🎁</span>
+                  <span class="text-xs font-semibold text-slate-800 truncate">${c.providedItems}</span>
+                </div>
+                <span class="text-xs font-extrabold text-amber-800 shrink-0">${formatCurrency(totalBenefit)}</span>
+              </div>
+
+              <!-- 일정 및 체크리스트 진행도 푸터 -->
+              <div class="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
+                <div class="flex items-center gap-2">
+                  <span>체험: <strong class="text-slate-700">${formatShortDate(c.startDate)}~${formatShortDate(c.endDate)}</strong></span>
+                  <span class="text-slate-300">|</span>
+                  <span>마감: <strong class="text-rose-600">${formatShortDate(c.deadline)}</strong></span>
+                </div>
+                <div class="flex items-center gap-1.5 font-semibold text-indigo-600">
+                  <span>가이드 ${checkedCount}/${totalCheck}</span>
+                  <span>→</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 카드 내 상태 순환 변경
+    function cycleCampaignStatus(id, event) {
+      event.stopPropagation();
+      const idx = campaigns.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      const current = campaigns[idx].status;
+      const next = STATUS_MAP[current]?.next || 'won';
+      campaigns[idx].status = next;
+      saveCampaigns();
+      showToast(`상태가 '${STATUS_MAP[next].label}'(으)로 변경되었습니다.`);
+    }
+
+    // ==========================================
+    // 5. 상세 보기 모달 (제공내역 + 일정 + 체크리스트)
+    // ==========================================
+    function openDetailModal(id) {
+      const c = campaigns.find(item => item.id === id);
+      if (!c) return;
+
+      const dday = calculateDDay(c.deadline);
+      const badge = formatDDayBadge(dday, c.status);
+      document.getElementById('modal-dday-badge').className = `px-2.5 py-0.5 rounded-full text-xs font-extrabold ${badge.classes}`;
+      document.getElementById('modal-dday-badge').textContent = badge.text;
+      document.getElementById('modal-platform-channel').textContent = `${c.platform} · ${c.channel} · ${c.category}`;
+
+      const netBenefit = (Number(c.providedValue) || 0) + (Number(c.manuscriptFee) || 0) - (Number(c.outOfPocket) || 0);
+
+      const bodyEl = document.getElementById('detail-modal-body');
+      bodyEl.innerHTML = `
+        <div>
+          <h2 class="text-lg font-extrabold text-slate-900 leading-tight">${c.title}</h2>
+          <!-- 진행상태 선택 버튼 그룹 -->
+          <div class="grid grid-cols-4 gap-1.5 mt-3">
+            ${Object.entries(STATUS_MAP).map(([key, val]) => `
+              <button onclick="updateCampaignStatus('${c.id}', '${key}')" class="py-2 px-1 rounded-xl text-[11px] font-bold border transition ${c.status === key ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-slate-50 text-slate-500 border-slate-200 hover:bg-slate-100'}">
+                ${val.label}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- 현장 확인용 제공내역 핵심 카드 -->
+        <div class="bg-amber-50/80 border border-amber-200/80 rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-amber-900 flex items-center gap-1">🎁 제공내역 (현장 확인용)</span>
+            <span class="text-xs font-extrabold text-indigo-700 bg-white px-2.5 py-0.5 rounded-full border border-indigo-100">순혜택 ${formatCurrency(netBenefit)}</span>
+          </div>
+          <p class="text-sm font-bold text-slate-900 bg-white/80 rounded-xl p-2.5 border border-amber-100">${c.providedItems}</p>
+          ${c.restrictions ? `
+            <div class="text-xs text-amber-900 bg-amber-100/70 rounded-xl p-2.5 leading-relaxed">
+              <strong>⚠️ 이용조건:</strong> ${c.restrictions}
+            </div>
+          ` : ''}
+          <div class="grid grid-cols-3 gap-2 pt-1 text-xs">
+            <div class="bg-white rounded-xl p-2 border border-amber-100">
+              <div class="text-[10px] text-slate-400">제공 가치</div>
+              <div class="font-bold text-slate-800 mt-0.5">${formatCurrency(c.providedValue)}</div>
+            </div>
+            <div class="bg-white rounded-xl p-2 border border-amber-100">
+              <div class="text-[10px] text-slate-400">원고료</div>
+              <div class="font-bold text-emerald-700 mt-0.5">${formatCurrency(c.manuscriptFee)}</div>
+            </div>
+            <div class="bg-white rounded-xl p-2 border border-amber-100">
+              <label class="block text-[10px] text-rose-500 font-semibold">본인부담 차액</label>
+              <input type="number" step="1000" min="0" value="${c.outOfPocket || 0}" onchange="updateOutOfPocket('${c.id}', this.value)" class="w-full font-bold text-rose-600 mt-0.5 focus:outline-none border-b border-dashed border-rose-300 text-xs" />
+            </div>
+          </div>
+          ${Number(c.manuscriptFee) > 0 ? `
+            <div class="flex items-center justify-between bg-white rounded-xl px-3 py-2 border border-emerald-100">
+              <span class="text-xs font-bold text-slate-700">원고료 입금 상태</span>
+              <button onclick="toggleFeePaid('${c.id}')" class="px-3 py-1 rounded-lg text-xs font-bold transition ${c.feePaid ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800'}">
+                ${c.feePaid ? '✓ 입금 완료' : '⏳ 입금 대기 (터치)'}
+              </button>
+            </div>
+          ` : ''}
+        </div>
+
+        <!-- 일정 요약 블록 -->
+        <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-3.5 grid grid-cols-2 gap-3 text-xs">
+          <div>
+            <div class="text-[11px] text-slate-400 font-semibold">체험/방문 가능 기간</div>
+            <div class="font-bold text-slate-800 mt-0.5">${c.startDate || '-'} ~ ${c.endDate || '-'}</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-rose-500 font-semibold">포스팅 마감 기한</div>
+            <div class="font-extrabold text-rose-600 mt-0.5">${c.deadline} (${badge.text})</div>
+          </div>
+        </div>
+
+        <!-- 필수 키워드 원클릭 복사 -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-slate-800">🏷️ 필수 키워드 / 해시태그</span>
+            <button onclick="copyTextToClipboard('${(c.keywords || []).map(k => '#' + k.replace(/^#/, '')).join(' ')}')" class="text-[11px] font-bold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 px-2.5 py-1 rounded-lg transition">
+              전체 해시태그 복사
+            </button>
+          </div>
+          <div class="flex flex-wrap gap-1.5">
+            ${(c.keywords || []).map(kw => `
+              <button onclick="copyTextToClipboard('${kw}')" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-100 hover:text-indigo-700 text-xs font-semibold text-slate-700 transition">
+                #${kw.replace(/^#/, '')}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- 가이드라인 체크리스트 -->
+        <div class="bg-white border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-slate-800">✅ 포스팅 가이드라인 체크리스트</span>
+            <span class="text-[11px] font-bold text-indigo-600">${(c.checklist || []).filter(i => i.checked).length} / ${(c.checklist || []).length} 완료</span>
+          </div>
+          <div class="space-y-2">
+            ${(c.checklist || []).map((item, idx) => `
+              <label class="flex items-start gap-2.5 p-2 rounded-xl hover:bg-slate-50 cursor-pointer border border-transparent hover:border-slate-100 transition">
+                <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleChecklistItem('${c.id}', ${idx})" class="mt-0.5 w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300" />
+                <span class="text-xs leading-relaxed ${item.checked ? 'line-through text-slate-400' : 'text-slate-700 font-medium'}">${item.text}</span>
+              </label>
+            `).join('')}
+          </div>
+          ${c.warnings ? `
+            <div class="bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-xs text-rose-700 font-semibold">
+              🚨 주의사항: ${c.warnings}
+            </div>
+          ` : ''}
+        </div>
+
+        ${c.rawMemo ? `
+          <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200/60">
+            <div class="text-[11px] font-bold text-slate-500 mb-1">📌 원문 안내 메모</div>
+            <p class="text-xs text-slate-600 whitespace-pre-line leading-relaxed">${c.rawMemo}</p>
+          </div>
+        ` : ''}
+
+        <div class="pt-2 pb-4 flex justify-end">
+          <button onclick="deleteCampaign('${c.id}')" class="text-xs font-bold text-rose-500 hover:text-rose-700 px-3 py-2 rounded-xl hover:bg-rose-50 transition">
+            이 체험단 삭제하기
+          </button>
+        </div>
+      `;
+
+      document.getElementById('detail-modal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detail-modal').classList.add('hidden');
+    }
+
+    function updateCampaignStatus(id, newStatus) {
+      const idx = campaigns.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      campaigns[idx].status = newStatus;
+      saveCampaigns();
+      openDetailModal(id);
+      showToast(`진행 상태 변경: ${STATUS_MAP[newStatus].label}`);
+    }
+
+    function toggleChecklistItem(id, itemIdx) {
+      const idx = campaigns.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      campaigns[idx].checklist[itemIdx].checked = !campaigns[idx].checklist[itemIdx].checked;
+      saveCampaigns();
+      openDetailModal(id);
+    }
+
+    function updateOutOfPocket(id, val) {
+      const idx = campaigns.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      campaigns[idx].outOfPocket = Math.max(0, Number(val) || 0);
+      saveCampaigns();
+      openDetailModal(id);
+      showToast('본인부담 차액이 반영되었습니다.');
+    }
+
+    function toggleFeePaid(id) {
+      const idx = campaigns.findIndex(c => c.id === id);
+      if (idx === -1) return;
+      campaigns[idx].feePaid = !campaigns[idx].feePaid;
+      saveCampaigns();
+      if (!document.getElementById('detail-modal').classList.contains('hidden')) {
+        openDetailModal(id);
+      }
+      showToast(campaigns[idx].feePaid ? '원고료 입금 완료로 체크되었습니다.' : '입금 대기 상태로 변경되었습니다.');
+    }
+
+    function deleteCampaign(id) {
+      campaigns = campaigns.filter(c => c.id !== id);
+      closeDetailModal();
+      saveCampaigns();
+      showToast('체험단이 삭제되었습니다.');
+    }
+
+    // ==========================================
+    // 6. AI 빠른 등록 (샘플 불러오기 + Gemini API / 스마트 파서)
+    // ==========================================
+    function loadSampleNotice(num) {
+      const input = document.getElementById('raw-notice-input');
+      if (num === 1) {
+        input.value = `[레뷰] '연남동 오스테리아 파스타 바' 체험단 당첨을 축하드립니다!
+■ 체험 가능 기간: ${getRelativeDateStr(0)} ~ ${getRelativeDateStr(6)} (평일 런치/디너 가능, 주말 제외, 네이버 예약 필수)
+■ 리뷰 등록 마감일: ${getRelativeDateStr(8)} 까지
+■ 제공내역: 시그니처 파스타 2종 + 에이드 2잔 (52,000원 상당 자유이용권, 초과 금액 본인 부담)
+■ 필수 키워드: 연남동파스타, 홍대데이트맛집, 연남동소개팅
+■ 포스팅 가이드라인:
+- 고화질 사진 15장 이상 및 15초 이상 영상 1개 필수 첨부
+- 본문 공백 제외 1,000자 이상 정성스럽게 작성
+- 하단에 매장 네이버 지도 및 예약 링크 삽입
+- 주의사항: 공정위 협찬 배너 필수 삽입, 주차 불가 안내 기재`;
+      } else {
+        input.value = `[리뷰노트] '벨벳 시카 진정 크림 80ml' 배송형 캠페인 선정 안내
+■ 제품 발송 및 체험 기간: ${getRelativeDateStr(-1)} ~ ${getRelativeDateStr(4)}
+■ 포스팅 마감 기한: ${getRelativeDateStr(5)} 자정까지
+■ 제공내역: 벨벳 시카 진정 크림 본품 1개 (38,000원 상당) + 원고료 35,000원 지급
+■ 채널: 인스타 릴스
+■ 필수 해시태그: 시카크림추천, 진정크림, 민감성피부관리, 제품협찬
+■ 가이드라인 요약:
+- 20초~30초 세로형 릴스 영상 제작 (제형 텍스처 클로즈업 필수)
+- 7일간 사용 후 피부 진정 변화 후기 작성
+- 금칙어: 피부병 완치, 아토피 치료 등 의약품 오인 표현 금지`;
+      }
+      showToast('샘플 당첨 안내문을 불러왔습니다. 아래 AI 자동 정리 버튼을 눌러보세요!');
+    }
+
+    async function handleAIParse() {
+      const rawText = document.getElementById('raw-notice-input').value.trim();
+      if (!rawText) {
+        showToast('먼저 당첨 안내문이나 가이드라인 텍스트를 붙여넣어 주세요.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-ai-parse');
+      const originalHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<svg class="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" fill="none"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>AI가 일정을 분석하고 있습니다...</span>`;
+
+      try {
+        const parsed = await parseNoticeWithGeminiOrFallback(rawText);
+        fillFormWithParsedData(parsed, rawText);
+        showToast('✨ AI 자동 정리가 완료되었습니다! 내용을 확인 후 저장하세요.');
+      } catch (err) {
+        const fallback = smartLocalParser(rawText);
+        fillFormWithParsedData(fallback, rawText);
+        showToast('✨ 텍스트 분석이 완료되었습니다! 내용을 확인 후 저장하세요.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+      }
+    }
+
+    // Gemini API 호출 (환경에서 API 키가 제공되면 LLM 구조화 추출 실행, 미제공 시 로컬 스마트 파서 즉시 작동)
+    async function parseNoticeWithGeminiOrFallback(rawText) {
+      const apiKey = ""; // 런타임 환경에서 자동 주입 가능
+      const todayStr = getRelativeDateStr(0);
+
+      const prompt = `오늘 날짜는 ${todayStr}입니다. 아래 체험단 당첨 안내문 텍스트에서 정보를 추출해 JSON으로 반환하세요.
+텍스트:
+${rawText}`;
+
+      const payload = {
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              title: { type: "STRING" },
+              platform: { type: "STRING" },
+              channel: { type: "STRING" },
+              type: { type: "STRING", description: "visit 또는 delivery" },
+              category: { type: "STRING", description: "맛집/카페, 뷰티/패션, 생활/리빙, 문화/기타 중 택1" },
+              startDate: { type: "STRING", description: "YYYY-MM-DD 형식" },
+              endDate: { type: "STRING", description: "YYYY-MM-DD 형식" },
+              deadline: { type: "STRING", description: "YYYY-MM-DD 형식" },
+              providedItems: { type: "STRING" },
+              restrictions: { type: "STRING" },
+              providedValue: { type: "NUMBER" },
+              manuscriptFee: { type: "NUMBER" },
+              keywords: { type: "ARRAY", items: { type: "STRING" } },
+              checklist: { type: "ARRAY", items: { type: "STRING" } },
+              warnings: { type: "STRING" }
+            },
+            required: ["title", "providedItems", "deadline"]
+          }
+        }
+      };
+
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+      const response = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (!response.ok) throw new Error('API fallback');
+      const result = await response.json();
+      const jsonText = result.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!jsonText) throw new Error('Empty response');
+      return JSON.parse(jsonText);
+    }
+
+    // 오프라인/키 미설정 시에도 완벽 동작하는 한국어 체험단 공지 스마트 파서
+    function smartLocalParser(text) {
+      // 캠페인명 추출
+      const titleMatch = text.match(/['"‘“]([^'"’”]+)['"’”]/);
+      const title = titleMatch ? titleMatch[1] : (text.split('\n')[0].replace(/\[.*?\]/g, '').trim().slice(0, 28) || '신규 체험단 캠페인');
+
+      // 플랫폼 추출
+      const platforms = ['레뷰', '강남맛집', '디너의여왕', '리뷰노트', '서울오빠', '미블', '체험뷰', '링블'];
+      const platform = platforms.find(p => text.includes(p)) || '기타 플랫폼';
+
+      // 채널 추출
+      let channel = '네이버 블로그';
+      if (text.includes('릴스')) channel = '인스타 릴스';
+      else if (text.includes('인스타')) channel = '인스타 피드';
+      else if (text.includes('쇼츠') || text.includes('유튜브')) channel = '유튜브 쇼츠';
+
+      // 유형 & 카테고리
+      const isDelivery = text.includes('배송') || text.includes('택배') || text.includes('발송') || text.includes('본품');
+      const type = isDelivery ? 'delivery' : 'visit';
+
+      let category = '맛집/카페';
+      if (/크림|앰플|세럼|화장품|뷰티|헤어|두피|네일|스파/.test(text)) category = '뷰티/패션';
+      else if (/가습기|리빙|주방|청소|생활|인테리어|가구/.test(text)) category = '생활/리빙';
+      else if (/전시|공연|영화|호텔|숙박|여행/.test(text)) category = '문화/기타';
+
+      // 날짜 추출 (YYYY-MM-DD 패턴)
+      const dateMatches = text.match(/\d{4}-\d{2}-\d{2}/g) || [];
+      const startDate = dateMatches[0] || getRelativeDateStr(0);
+      const endDate = dateMatches[1] || getRelativeDateStr(5);
+      const deadline = dateMatches[2] || dateMatches[1] || getRelativeDateStr(7);
+
+      // 제공내역 및 금액 추출
+      const providedLine = text.split('\n').find(l => l.includes('제공내역') || l.includes('제공 내역')) || '';
+      const providedItems = providedLine.replace(/.*제공\s*내역\s*[:：]\s*/, '').trim() || '상세 제공내역 확인 필요';
+
+      let providedValue = 0;
+      const valMatch = providedLine.match(/(\d{1,3}(?:,\d{3})+|\d+)\s*원\s*(?:상당|자유|이용)/);
+      if (valMatch) providedValue = Number(valMatch[1].replace(/,/g, ''));
+
+      let manuscriptFee = 0;
+      const feeMatch = text.match(/원고료\s*[:：]?\s*(\d{1,3}(?:,\d{3})+|\d+)\s*원/);
+      if (feeMatch) manuscriptFee = Number(feeMatch[1].replace(/,/g, ''));
+
+      // 이용조건
+      const restrictMatch = text.match(/\(([^)]*(?:제외|예약|부담|필수)[^)]*)\)/);
+      const restrictions = restrictMatch ? restrictMatch[1] : (isDelivery ? '제품 수령 후 기한 내 작성' : '방문 전 사전 예약 확인');
+
+      // 키워드 추출
+      const kwLine = text.split('\n').find(l => l.includes('키워드') || l.includes('해시태그')) || '';
+      const keywords = kwLine
+        ? kwLine.replace(/.*(?:키워드|해시태그)\s*[:：]\s*/, '').split(/[,#\s]+/).map(s => s.trim()).filter(Boolean)
+        : ['체험단후기', '솔직리뷰'];
+
+      // 체크리스트 추출
+      const checklistLines = text.split('\n')
+        .filter(l => l.trim().startsWith('-') || l.trim().startsWith('•') || l.includes('사진') || l.includes('영상') || l.includes('자 이상'))
+        .map(l => l.replace(/^[-•*]\s*/, '').trim())
+        .filter(l => !l.startsWith('주의사항') && !l.startsWith('금칙어') && l.length > 4)
+        .slice(0, 6);
+
+      const warnLine = text.split('\n').find(l => l.includes('주의사항') || l.includes('금칙어')) || '';
+      const warnings = warnLine.replace(/.*(?:주의사항|금칙어)\s*[:：]\s*/, '').trim();
+
+      return {
+        title, platform, channel, type, category,
+        startDate, endDate, deadline,
+        providedItems, restrictions, providedValue, manuscriptFee,
+        keywords,
+        checklist: checklistLines.length ? checklistLines : ['고화질 사진 10장 이상 첨부', '필수 키워드 제목 및 본문 포함', '협찬 표기 문구 삽입'],
+        warnings
+      };
+    }
+
+    function fillFormWithParsedData(data, rawText) {
+      document.getElementById('f-title').value = data.title || '';
+      document.getElementById('f-platform').value = data.platform || '';
+      document.getElementById('f-channel').value = data.channel || '네이버 블로그';
+      document.getElementById('f-type').value = data.type === 'delivery' ? 'delivery' : 'visit';
+      document.getElementById('f-category').value = ['맛집/카페', '뷰티/패션', '생활/리빙', '문화/기타'].includes(data.category) ? data.category : '맛집/카페';
+      document.getElementById('f-start-date').value = data.startDate || getRelativeDateStr(0);
+      document.getElementById('f-end-date').value = data.endDate || getRelativeDateStr(5);
+      document.getElementById('f-deadline').value = data.deadline || getRelativeDateStr(7);
+      document.getElementById('f-provided-items').value = data.providedItems || '';
+      document.getElementById('f-restrictions').value = data.restrictions || '';
+      document.getElementById('f-provided-value').value = data.providedValue || 0;
+      document.getElementById('f-manuscript-fee').value = data.manuscriptFee || 0;
+      document.getElementById('f-keywords').value = (data.keywords || []).join(', ');
+      document.getElementById('f-checklist').value = (data.checklist || []).join('\n');
+      document.getElementById('f-warnings').value = data.warnings || '';
+      document.getElementById('campaign-form').dataset.rawMemo = rawText;
+    }
+
+    function saveNewCampaign(e) {
+      e.preventDefault();
+      const keywordsRaw = document.getElementById('f-keywords').value;
+      const checklistRaw = document.getElementById('f-checklist').value;
+
+      const newCamp = {
+        id: 'camp-' + Date.now(),
+        title: document.getElementById('f-title').value.trim(),
+        platform: document.getElementById('f-platform').value.trim() || '기타',
+        channel: document.getElementById('f-channel').value,
+        type: document.getElementById('f-type').value,
+        category: document.getElementById('f-category').value,
+        status: 'won',
+        startDate: document.getElementById('f-start-date').value,
+        endDate: document.getElementById('f-end-date').value,
+        deadline: document.getElementById('f-deadline').value,
+        providedItems: document.getElementById('f-provided-items').value.trim(),
+        restrictions: document.getElementById('f-restrictions').value.trim(),
+        providedValue: Number(document.getElementById('f-provided-value').value) || 0,
+        manuscriptFee: Number(document.getElementById('f-manuscript-fee').value) || 0,
+        outOfPocket: 0,
+        feePaid: false,
+        keywords: keywordsRaw.split(',').map(s => s.trim()).filter(Boolean),
+        checklist: checklistRaw.split('\n').map(s => s.trim()).filter(Boolean).map(text => ({ text, checked: false })),
+        warnings: document.getElementById('f-warnings').value.trim(),
+        rawMemo: document.getElementById('campaign-form').dataset.rawMemo || ''
+      };
+
+      campaigns.unshift(newCamp);
+      saveCampaigns();
+      document.getElementById('campaign-form').reset();
+      document.getElementById('raw-notice-input').value = '';
+      showToast('🎉 새 체험단이 대시보드에 저장되었습니다!');
+      switchTab('dashboard');
+    }
+
+    // ==========================================
+    // 7. 캘린더 탭 렌더링
+    // ==========================================
+    function changeCalendarMonth(delta) {
+      calendarViewDate.setMonth(calendarViewDate.getMonth() + delta);
+      renderCalendar();
+    }
+
+    function renderCalendar() {
+      const year = calendarViewDate.getFullYear();
+      const month = calendarViewDate.getMonth();
+      document.getElementById('calendar-month-title').textContent = `${year}년 ${month + 1}월`;
+
+      const firstDay = new Date(year, month, 1).getDay();
+      const lastDate = new Date(year, month + 1, 0).getDate();
+      const todayStr = getRelativeDateStr(0);
+
+      const gridEl = document.getElementById('calendar-grid');
+      let html = '';
+
+      for (let i = 0; i < firstDay; i++) {
+        html += `<div class="h-12"></div>`;
+      }
+
+      for (let day = 1; day <= lastDate; day++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const hasDeadline = campaigns.some(c => c.deadline === dateStr);
+        const hasExperience = campaigns.some(c => c.startDate && c.endDate && dateStr >= c.startDate && dateStr <= c.endDate);
+        const isSelected = selectedDateStr === dateStr;
+        const isToday = todayStr === dateStr;
+
+        html += `
+          <button onclick="selectCalendarDate('${dateStr}')" class="h-12 rounded-xl flex flex-col items-center justify-center relative transition ${isSelected ? 'bg-slate-900 text-white font-extrabold shadow-sm' : isToday ? 'bg-indigo-50 text-indigo-700 font-bold border border-indigo-200' : 'hover:bg-slate-100 text-slate-700 font-medium'}">
+            <span class="text-xs">${day}</span>
+            <div class="flex items-center gap-1 mt-1 h-1.5">
+              ${hasExperience ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-indigo-300' : 'bg-indigo-500'}"></span>` : ''}
+              ${hasDeadline ? `<span class="w-1.5 h-1.5 rounded-full ${isSelected ? 'bg-rose-400' : 'bg-rose-500'}"></span>` : ''}
+            </div>
+          </button>
+        `;
+      }
+
+      gridEl.innerHTML = html;
+      selectCalendarDate(selectedDateStr);
+    }
+
+    function selectCalendarDate(dateStr) {
+      selectedDateStr = dateStr;
+      // 선택 스타일 업데이트
+      document.querySelectorAll('#calendar-grid button').forEach(btn => {
+        if (btn.getAttribute('onclick')?.includes(dateStr)) {
+          btn.classList.add('bg-slate-900', 'text-white', 'font-extrabold');
+        } else if (!btn.classList.contains('bg-indigo-50')) {
+          btn.classList.remove('bg-slate-900', 'text-white', 'font-extrabold');
+        }
+      });
+
+      const parts = dateStr.split('-');
+      document.getElementById('selected-date-title').textContent = `${Number(parts[1])}월 ${Number(parts[2])}일 체험단 일정`;
+
+      const deadlines = campaigns.filter(c => c.deadline === dateStr);
+      const experiences = campaigns.filter(c => c.startDate && c.endDate && dateStr >= c.startDate && dateStr <= c.endDate);
+
+      const eventsEl = document.getElementById('selected-date-events');
+      if (deadlines.length === 0 && experiences.length === 0) {
+        eventsEl.innerHTML = `<p class="text-xs text-slate-400 py-3 text-center">이 날짜에 예정된 체험이나 마감 일정이 없습니다.</p>`;
+        return;
+      }
+
+      let itemsHtml = '';
+      deadlines.forEach(c => {
+        itemsHtml += `
+          <div onclick="openDetailModal('${c.id}')" class="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-[10px] font-extrabold text-rose-600 bg-white px-2 py-0.5 rounded-md">🚨 포스팅 마감일</span>
+              <div class="text-xs font-bold text-slate-900 mt-1">${c.title}</div>
+            </div>
+            <span class="text-xs font-bold text-rose-600">보기 →</span>
+          </div>
+        `;
+      });
+
+      experiences.forEach(c => {
+        itemsHtml += `
+          <div onclick="openDetailModal('${c.id}')" class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-100 flex items-center justify-between cursor-pointer">
+            <div>
+              <span class="text-[10px] font-extrabold text-indigo-600 bg-white px-2 py-0.5 rounded-md">📅 체험/방문 가능 기간</span>
+              <div class="text-xs font-bold text-slate-900 mt-1">${c.title}</div>
+              <div class="text-[11px] text-slate-500 mt-0.5">${c.providedItems}</div>
+            </div>
+            <span class="text-xs font-bold text-indigo-600">보기 →</span>
+          </div>
+        `;
+      });
+
+      eventsEl.innerHTML = itemsHtml;
+    }
+
+    // ==========================================
+    // 8. 수익/절약 리포트 탭 렌더링
+    // ==========================================
+    function renderReport() {
+      let totalProvided = 0;
+      let totalFee = 0;
+      let totalOutPocket = 0;
+
+      const catTotals = {
+        '맛집/카페': 0,
+        '뷰티/패션': 0,
+        '생활/리빙': 0,
+        '문화/기타': 0
+      };
+
+      campaigns.forEach(c => {
+        const pv = Number(c.providedValue) || 0;
+        const mf = Number(c.manuscriptFee) || 0;
+        const op = Number(c.outOfPocket) || 0;
+        totalProvided += pv;
+        totalFee += mf;
+        totalOutPocket += op;
+
+        const cat = catTotals.hasOwnProperty(c.category) ? c.category : '문화/기타';
+        catTotals[cat] += (pv + mf - op);
+      });
+
+      document.getElementById('rep-provided-val').textContent = formatCurrency(totalProvided);
+      document.getElementById('rep-fee-val').textContent = formatCurrency(totalFee);
+      document.getElementById('rep-outpocket-val').textContent = `-${formatCurrency(totalOutPocket)}`;
+
+      const sumGross = totalProvided + totalFee;
+      const pvPct = sumGross > 0 ? Math.round((totalProvided / sumGross) * 100) : 50;
+      const mfPct = sumGross > 0 ? 100 - pvPct : 50;
+      document.getElementById('rep-ratio-text').textContent = `${pvPct}% : ${mfPct}%`;
+      document.getElementById('rep-bar-provided').style.width = `${pvPct}%`;
+      document.getElementById('rep-bar-fee').style.width = `${mfPct}%`;
+
+      // 카테고리별 막대 차트
+      const maxCatVal = Math.max(...Object.values(catTotals), 1);
+      const catColors = {
+        '맛집/카페': 'bg-amber-500',
+        '뷰티/패션': 'bg-rose-500',
+        '생활/리빙': 'bg-indigo-500',
+        '문화/기타': 'bg-teal-500'
+      };
+
+      document.getElementById('category-breakdown-list').innerHTML = Object.entries(catTotals).map(([cat, val]) => {
+        const widthPct = Math.round((val / maxCatVal) * 100);
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-bold mb-1">
+              <span class="text-slate-700">${cat}</span>
+              <span class="text-slate-900">${formatCurrency(val)}</span>
+            </div>
+            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div class="${catColors[cat]} h-full rounded-full transition-all duration-500" style="width: ${widthPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 원고료 입금 관리 리스트
+      const paidCampaigns = campaigns.filter(c => Number(c.manuscriptFee) > 0);
+      const feeListEl = document.getElementById('manuscript-fee-list');
+      if (paidCampaigns.length === 0) {
+        feeListEl.innerHTML = `<p class="text-xs text-slate-400 text-center py-3">원고료가 포함된 체험단이 없습니다.</p>`;
+      } else {
+        feeListEl.innerHTML = paidCampaigns.map(c => `
+          <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <div class="min-w-0 pr-2">
+              <div class="text-xs font-bold text-slate-900 truncate">${c.title}</div>
+              <div class="text-[11px] font-extrabold text-emerald-600 mt-0.5">+${formatCurrency(c.manuscriptFee)}</div>
+            </div>
+            <button onclick="toggleFeePaid('${c.id}')" class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold transition ${c.feePaid ? 'bg-emerald-600 text-white' : 'bg-amber-100 text-amber-800 hover:bg-amber-200'}">
+              ${c.feePaid ? '✓ 입금완료' : '입금대기'}
+            </button>
+          </div>
+        `).join('');
+      }
+    }
+
+    // 앱 초기 구동
+    window.addEventListener('DOMContentLoaded', () => {
+      loadCampaigns();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
