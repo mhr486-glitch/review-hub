@@ -1,4 +1,4 @@
-const CACHE_NAME = 'review-hub-v9.2.9';
+const CACHE_NAME = 'review-hub-v1.0';
 const urlsToCache = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
