@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>review-hub</title>
+  <title>review-hub v1.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -64,13 +64,13 @@
       animation: fadeIn 0.2s ease-out forwards;
     }
   </style>
-<link rel="manifest" href="./manifest.json?v=1.0-1796461745434">
-<link rel="apple-touch-icon" href="./apple-touch-icon.png?v=1.0-1796461745434">
+<link rel="manifest" href="./manifest.json?v=1.1-1796461745434">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png?v=1.1-1796461745434">
 <meta name="theme-color" content="#6366f1">
 <meta name="apple-mobile-web-app-title" content="review-hub">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=1.0-1796461745434">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png?v=1.1-1796461745434">
 <link rel="icon" type="image/png" sizes="512x512" href="./icon-512.png?v=1.0-1796461745434">
 </head>
 <body class="text-slate-800 antialiased selection:bg-indigo-100 selection:text-indigo-700">
@@ -89,13 +89,13 @@
             체
           </div>
           <div>
-            <h1 class="text-lg font-extrabold tracking-tight text-slate-900 leading-none">체험노트</h1>
+            <h1 class="text-lg font-extrabold tracking-tight text-slate-900 leading-none flex items-center gap-1.5">체험노트 <span class="inline-flex items-center px-1.5 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px] font-extrabold tracking-normal">v1.1</span></h1>
             <p class="text-[11px] text-slate-400 font-medium mt-0.5">일정 · 제공내역 · 가이드라인 통합관리</p>
           </div>
         </div>
         <div class="flex items-center gap-1.5">
-          <button onclick="resetSampleData()" title="샘플 데이터 초기화" class="p-2 rounded-xl text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition text-xs font-medium flex items-center gap-1">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          <button onclick="clearSampleCampaigns()" title="예시 체험단 비우기" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition text-xs font-medium flex items-center gap-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
           </button>
           <button onclick="switchTab('register')" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 transition text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm shadow-indigo-200 flex items-center gap-1">
             <span>+ AI 등록</span>
@@ -144,6 +144,13 @@
           <button data-filter="delivery" onclick="setFilter('delivery')" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">배송형</button>
           <button data-filter="paid" onclick="setFilter('paid')" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">원고료 포함</button>
           <button data-filter="completed" onclick="setFilter('completed')" class="filter-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 transition">발행 완료</button>
+        </div>
+
+        <!-- 정리 버튼 바: 예시 비우기 / 완료 일괄 삭제 / 예시 복원 -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+          <button onclick="clearSampleCampaigns()" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-white text-rose-600 border border-rose-200 hover:bg-rose-50 transition">🧹 예시 비우기</button>
+          <button onclick="clearCompletedCampaigns()" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-white text-emerald-700 border border-emerald-200 hover:bg-emerald-50 transition">✅ 완료 일괄 삭제</button>
+          <button onclick="restoreSampleData()" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-500 border border-slate-200 hover:bg-slate-100 transition">↩ 예시 다시 보기</button>
         </div>
 
         <!-- 안내 및 정렬 표시 -->
@@ -442,6 +449,17 @@
     // 1. 초기 상태 및 샘플 데이터 정의 (현재 날짜 기준 동적 생성)
     // ==========================================
     const STORAGE_KEY = 'cheheom_note_campaigns_v1';
+    const APP_VERSION = 'v1.1';
+    const SAMPLES_CLEARED_KEY = 'cheheom_note_samples_cleared_v1';
+    const LEGACY_SAMPLE_IDS = ['camp-1', 'camp-2', 'camp-3', 'camp-4'];
+    function isSampleCampaign(c) {
+      if (!c) return false;
+      if (typeof c.isSample === 'boolean') return c.isSample;
+      return LEGACY_SAMPLE_IDS.includes(c.id);
+    }
+    function samplesWereCleared() {
+      try { return localStorage.getItem(SAMPLES_CLEARED_KEY) === '1'; } catch (e) { return false; }
+    }
 
     // 오늘 날짜 기준 YYYY-MM-DD 포맷 반환 헬퍼
     function getRelativeDateStr(offsetDays) {
@@ -587,12 +605,20 @@
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
           campaigns = JSON.parse(saved);
+          if (samplesWereCleared()) {
+            const before = campaigns.length;
+            campaigns = campaigns.filter(c => !isSampleCampaign(c));
+            if (campaigns.length !== before) saveCampaigns();
+          }
+        } else if (samplesWereCleared()) {
+          campaigns = [];
+          saveCampaigns();
         } else {
           campaigns = getDefaultSampleCampaigns();
           saveCampaigns();
         }
       } catch (e) {
-        campaigns = getDefaultSampleCampaigns();
+        campaigns = samplesWereCleared() ? [] : getDefaultSampleCampaigns();
       }
     }
 
@@ -605,11 +631,40 @@
       renderAll();
     }
 
-    function resetSampleData() {
-      campaigns = getDefaultSampleCampaigns();
+    function clearSampleCampaigns() {
+      const samples = campaigns.filter(isSampleCampaign);
+      if (samples.length === 0) { showToast('지울 예시 체험단이 없어요.'); return; }
+      if (!confirm(`예시 체험단 ${samples.length}건을 모두 비울까요?\n내가 추가한 체험단은 삭제되지 않아요.`)) return;
+      campaigns = campaigns.filter(c => !isSampleCampaign(c));
+      try { localStorage.setItem(SAMPLES_CLEARED_KEY, '1'); } catch (e) {}
       saveCampaigns();
-      showToast('샘플 체험단 데이터로 초기화되었습니다.');
+      showToast(`예시 체험단 ${samples.length}건을 비웠어요.`);
     }
+    function restoreSampleData() {
+      if (!confirm('예시 체험단 4건을 다시 불러올까요?\n내가 추가한 체험단은 그대로 유지돼요.')) return;
+      try { localStorage.removeItem(SAMPLES_CLEARED_KEY); } catch (e) {}
+      const existingIds = new Set(campaigns.map(c => c.id));
+      const toAdd = getDefaultSampleCampaigns().filter(c => !existingIds.has(c.id));
+      campaigns = [...toAdd, ...campaigns];
+      saveCampaigns();
+      showToast('예시 체험단을 다시 불러왔어요.');
+    }
+    function clearCompletedCampaigns() {
+      const done = campaigns.filter(c => c.status === 'completed');
+      if (done.length === 0) { showToast('삭제할 발행 완료 체험단이 없어요.'); return; }
+      if (!confirm(`발행 완료된 체험단 ${done.length}건을 모두 삭제할까요?\n이 작업은 되돌릴 수 없어요.`)) return;
+      campaigns = campaigns.filter(c => c.status !== 'completed');
+      saveCampaigns();
+      showToast(`발행 완료 ${done.length}건을 삭제했어요.`);
+    }
+    function requestDeleteCampaign(id, event) {
+      if (event) event.stopPropagation();
+      const target = campaigns.find(c => c.id === id);
+      if (!target) return;
+      if (!confirm(`'${target.title}' 체험단을 삭제할까요?\n이 작업은 되돌릴 수 없어요.`)) return;
+      deleteCampaign(id, true);
+    }
+    function resetSampleData() { restoreSampleData(); }
 
     // ==========================================
     // 3. 유틸리티 함수 (D-Day, 포맷, 토스트, 복사)
@@ -799,9 +854,12 @@
                 <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">${c.platform} · ${c.channel}</span>
                 ${Number(c.manuscriptFee) > 0 ? `<span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">+원고료 ${Number(c.manuscriptFee).toLocaleString()}원</span>` : ''}
               </div>
-              <button onclick="cycleCampaignStatus('${c.id}', event)" title="터치하여 진행상태 변경" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold ${statusInfo.badge} hover:brightness-95 transition">
-                ${statusInfo.label} ↻
-              </button>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="cycleCampaignStatus('${c.id}', event)" title="터치하여 진행상태 변경" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold ${statusInfo.badge} hover:brightness-95 transition">
+                  ${statusInfo.label} ↻
+                </button>
+                <button onclick="requestDeleteCampaign('${c.id}', event)" title="이 체험단 삭제하기" class="shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-rose-50 text-rose-500 hover:bg-rose-100 transition">🗑</button>
+              </div>
             </div>
 
             <!-- 캠페인 제목 & 제공내역 요약 (클릭 시 상세 모달) -->
@@ -1020,7 +1078,9 @@
       showToast(campaigns[idx].feePaid ? '원고료 입금 완료로 체크되었습니다.' : '입금 대기 상태로 변경되었습니다.');
     }
 
-    function deleteCampaign(id) {
+    function deleteCampaign(id, alreadyConfirmed) {
+      const target = campaigns.find(c => c.id === id);
+      if (!alreadyConfirmed && target && !confirm(`'${target.title}' 체험단을 삭제할까요?\n이 작업은 되돌릴 수 없어요.`)) return;
       campaigns = campaigns.filter(c => c.id !== id);
       closeDetailModal();
       saveCampaigns();
@@ -1234,6 +1294,7 @@ ${rawText}`;
 
       const newCamp = {
         id: 'camp-' + Date.now(),
+        isSample: false,
         title: document.getElementById('f-title').value.trim(),
         platform: document.getElementById('f-platform').value.trim() || '기타',
         channel: document.getElementById('f-channel').value,
